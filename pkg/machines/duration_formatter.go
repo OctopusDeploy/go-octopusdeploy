@@ -8,6 +8,12 @@ import (
 )
 
 func ToTimeSpan(duration time.Duration) string {
+	prefix := ""
+	if duration < 0 {
+		prefix = "-"
+		duration = -duration
+	}
+
 	days := duration / (time.Minute * 1440)
 	duration -= days * (time.Minute * 1440)
 	hours := duration / time.Hour
@@ -20,15 +26,15 @@ func ToTimeSpan(duration time.Duration) string {
 
 	if secondsFraction == 0 {
 		if days == 0 {
-			return fmt.Sprintf("%02d:%02d:%02d", hours, minutes, seconds)
+			return fmt.Sprintf("%s%02d:%02d:%02d", prefix, hours, minutes, seconds)
 		}
-		return fmt.Sprintf("%02d.%02d:%02d:%02d", days, hours, minutes, seconds)
+		return fmt.Sprintf("%s%02d.%02d:%02d:%02d", prefix, days, hours, minutes, seconds)
 	}
 
 	if days == 0 {
-		return fmt.Sprintf("%02d:%02d:%02d.%05d", hours, minutes, seconds, secondsFraction)
+		return fmt.Sprintf("%s%02d:%02d:%02d.%05d", prefix, hours, minutes, seconds, secondsFraction)
 	}
-	return fmt.Sprintf("%02d.%02d:%02d:%02d.%05d", days, hours, minutes, seconds, secondsFraction)
+	return fmt.Sprintf("%s%02d.%02d:%02d:%02d.%05d", prefix, days, hours, minutes, seconds, secondsFraction)
 }
 
 // FromTimeSpan parses a .NET TimeSpan ("[-][d.]hh:mm:ss[.fffffff]") into a duration.
