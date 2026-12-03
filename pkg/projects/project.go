@@ -44,6 +44,9 @@ type Project struct {
 	VersioningStrategy                              *VersioningStrategy                       `json:"VersioningStrategy,omitempty"`
 	CombineHealthAndSyncStatusInDashboardLiveStatus bool                                      `json:"CombineHealthAndSyncStatusInDashboardLiveStatus"`
 	ProjectTags                                     []string                                  `json:"ProjectTags,omitempty"`
+	// ProjectTemplateDetails creates the project from a Platform Hub project
+	// template when set on a new project.
+	ProjectTemplateDetails *ProjectTemplateDetails `json:"ProjectTemplateDetails,omitempty"`
 
 	resources.Resource
 }
@@ -106,6 +109,7 @@ func (p *Project) UnmarshalJSON(data []byte) error {
 		VersioningStrategy                              *VersioningStrategy                       `json:"VersioningStrategy,omitempty"`
 		CombineHealthAndSyncStatusInDashboardLiveStatus bool                                      `json:"CombineHealthAndSyncStatusInDashboardLiveStatus"`
 		ProjectTags                                     []string                                  `json:"ProjectTags,omitempty"`
+		ProjectTemplateDetails                          *ProjectTemplateDetails                   `json:"ProjectTemplateDetails,omitempty"`
 		resources.Resource
 	}
 
@@ -149,6 +153,7 @@ func (p *Project) UnmarshalJSON(data []byte) error {
 	p.Resource = fields.Resource
 	p.CombineHealthAndSyncStatusInDashboardLiveStatus = fields.CombineHealthAndSyncStatusInDashboardLiveStatus
 	p.ProjectTags = fields.ProjectTags
+	p.ProjectTemplateDetails = fields.ProjectTemplateDetails
 
 	var project map[string]*json.RawMessage
 	if err := json.Unmarshal(data, &project); err != nil {
