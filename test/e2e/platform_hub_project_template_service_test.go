@@ -14,10 +14,15 @@ import (
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/platformhubprojecttemplates"
 )
 
-// cleanUpProjectTemplate unshares and deletes a project template. Servers
+// cleanUpProjectTemplate unshares and deletes a project template that a test
+// left behind. Servers
 // without the retiring-templates-and-policies feature toggle can't delete
 // project templates, so the template is left in Git and logged.
 func cleanUpProjectTemplate(t *testing.T, octopusClient *client.Client, gitRef string, slug string) {
+	if _, err := platformhubprojecttemplates.GetBySlug(octopusClient, gitRef, slug); err != nil {
+		return
+	}
+
 	_, err := platformhubprojecttemplates.ShareWithSpaces(octopusClient, platformhubprojecttemplates.Share{GitRef: gitRef, Slug: slug})
 	assert.NoError(t, err)
 
