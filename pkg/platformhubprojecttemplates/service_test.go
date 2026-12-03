@@ -404,3 +404,52 @@ func TestShareWithSpacesInvalid(t *testing.T) {
 	_, err = ShareWithSpaces(client, Share{GitRef: "main"})
 	assert.ErrorContains(t, err, "Slug")
 }
+
+func TestGetLink(t *testing.T) {
+	var requests []recordedRequest
+	client := newTestClient(t, &requests, `{"Link":"https://github.com/acme/platform-hub/tree/main/.octopus/project-templates/web-service"}`)
+
+	link, err := GetLink(client, "refs/heads/main", "web-service")
+	require.NoError(t, err)
+
+	require.Len(t, requests, 1)
+	assert.Equal(t, http.MethodGet, requests[0].Method)
+	assert.Equal(t, "/api/platformhub/refs%2Fheads%2Fmain/projecttemplates/web-service/link", requests[0].URI)
+	assert.Equal(t, "https://github.com/acme/platform-hub/tree/main/.octopus/project-templates/web-service", link)
+}
+
+func TestGetLinkInvalid(t *testing.T) {
+	client := newclient.NewClient(&newclient.HttpSession{})
+
+	_, err := GetLink(client, "", "web-service")
+	assert.ErrorContains(t, err, "gitRef")
+
+	_, err = GetLink(client, "main", "")
+	assert.ErrorContains(t, err, "slug")
+}
+
+func TestListPublishedRefs(t *testing.T) {
+	var requests []recordedRequest
+	client := newTestClient(t, &requests, `[
+	  { "Name": "main", "CanonicalName": "refs/heads/main" },
+	  { "Name": "v1", "CanonicalName": "refs/tags/v1" }
+	]`)
+
+	refs, err := ListPublishedRefs(client, "web-service")
+	require.NoError(t, err)
+
+	require.Len(t, requests, 1)
+	assert.Equal(t, http.MethodGet, requests[0].Method)
+	assert.Equal(t, "/bff/platformhub/projecttemplates/web-service/published-refs", requests[0].URI)
+	assert.Equal(t, []*PublishedRef{
+		{Name: "main", CanonicalName: "refs/heads/main"},
+		{Name: "v1", CanonicalName: "refs/tags/v1"},
+	}, refs)
+}
+
+func TestListPublishedRefsInvalid(t *testing.T) {
+	client := newclient.NewClient(&newclient.HttpSession{})
+
+	_, err := ListPublishedRefs(client, "")
+	assert.ErrorContains(t, err, "slug")
+}

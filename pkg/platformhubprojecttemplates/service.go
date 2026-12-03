@@ -17,7 +17,24 @@ const (
 	versionsTemplate      = "/api/platformhub/projecttemplates/{slug}/versions{?skip,take}"
 	sharingTemplate       = "/api/platformhub/projecttemplates/{slug}/share"
 	shareTemplate         = "/api/platformhub/{gitRef}/projecttemplates/{slug}/share"
+	linkTemplate          = "/api/platformhub/{gitRef}/projecttemplates/{slug}/link"
+	// publishedRefsTemplate is a route the server provides for its own user
+	// interface rather than its public API.
+	publishedRefsTemplate = "/bff/platformhub/projecttemplates/{slug}/published-refs"
 )
+
+// PublishedRef is a Git reference that versions of a project template were
+// published from.
+type PublishedRef struct {
+	// Name is the short name, for example "main".
+	Name string `json:"Name"`
+	// CanonicalName is the full name, for example "refs/heads/main".
+	CanonicalName string `json:"CanonicalName"`
+}
+
+type linkResponse struct {
+	Link string `json:"Link"`
+}
 
 // ProjectTemplateDraft holds what is needed to create a project template. The
 // server generates the slug from the name.
@@ -356,4 +373,51 @@ func ShareWithSpaces(client newclient.Client, share Share) (*ShareResult, error)
 	}
 
 	return newclient.Post[ShareResult](client.HttpSession(), path, command)
+}
+
+// GetLink returns a link to the project template's files in its Git
+// provider's web interface. It is empty when the server can't link to the
+// repository, for example when it isn't an HTTPS URL of a provider the server
+// knows.
+func GetLink(client newclient.Client, gitRef string, slug string) (string, error) {
+	if internal.IsEmpty(gitRef) {
+		return "", internal.CreateRequiredParameterIsEmptyOrNilError("gitRef")
+	}
+	if internal.IsEmpty(slug) {
+		return "", internal.CreateRequiredParameterIsEmptyOrNilError("slug")
+	}
+
+	path, err := client.URITemplateCache().Expand(linkTemplate, map[string]any{"gitRef": gitRef, "slug": slug})
+	if err != nil {
+		return "", err
+	}
+
+	response, err := newclient.Get[linkResponse](client.HttpSession(), path)
+	if err != nil {
+		return "", err
+	}
+
+	return response.Link, nil
+}
+
+// ListPublishedRefs returns the Git references that versions of a project
+// template were published from. The server provides this route for its own
+// user interface, so it may change without notice. Older servers, including
+// 2026.4.12760, don't have it and return a not found error.
+func ListPublishedRefs(client newclient.Client, slug string) ([]*PublishedRef, error) {
+	if internal.IsEmpty(slug) {
+		return nil, internal.CreateRequiredParameterIsEmptyOrNilError("slug")
+	}
+
+	path, err := client.URITemplateCache().Expand(publishedRefsTemplate, map[string]any{"slug": slug})
+	if err != nil {
+		return nil, err
+	}
+
+	response, err := newclient.Get[[]*PublishedRef](client.HttpSession(), path)
+	if err != nil {
+		return nil, err
+	}
+
+	return *response, nil
 }
