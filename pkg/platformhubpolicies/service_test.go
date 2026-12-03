@@ -3,6 +3,9 @@ package platformhubpolicies
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"testing"
 
 	"github.com/kinbiko/jsonassert"
@@ -130,6 +133,44 @@ func assertModifyVersionStatusCommand(t *testing.T, version publishedPolicyVersi
 	jsonBytes, jsonErr := json.Marshal(command)
 	require.NoError(t, jsonErr)
 	require.JSONEq(t, fmt.Sprintf(`{"IsActive":%t}`, activated), string(jsonBytes))
+}
+
+func TestPolicy_BuildDeletePath(t *testing.T) {
+	client := newclient.NewClient(&newclient.HttpSession{})
+
+	path, err := buildDeletePath(client, "refs/heads/main", "my_policy", DeleteOptions{})
+	require.NoError(t, err)
+	require.Equal(t, "/api/experimental/platformhub/refs%2Fheads%2Fmain/policies/my_policy", path)
+
+	path, err = buildDeletePath(client, "main", "my_policy", DeleteOptions{ChangeDescription: "Remove policy", DeleteAllVersions: true})
+	require.NoError(t, err)
+	require.Equal(t, "/api/experimental/platformhub/main/policies/my_policy?changeDescription=Remove%20policy&deleteAllVersions=true", path)
+}
+
+func TestPolicy_BuildDeletePath_Invalid(t *testing.T) {
+	client := newclient.NewClient(&newclient.HttpSession{})
+
+	_, err := buildDeletePath(client, "", "my_policy", DeleteOptions{})
+	require.Error(t, err)
+	_, err = buildDeletePath(client, "main", "", DeleteOptions{})
+	require.Error(t, err)
+}
+
+func TestPolicy_Delete(t *testing.T) {
+	var method, uri string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		method, uri = r.Method, r.URL.RequestURI()
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	t.Cleanup(server.Close)
+	baseURL, err := url.Parse(server.URL + "/")
+	require.NoError(t, err)
+	client := newclient.NewClient(&newclient.HttpSession{HttpClient: server.Client(), BaseURL: baseURL})
+
+	require.NoError(t, Delete(client, "main", "my_policy", DeleteOptions{ChangeDescription: "Remove policy"}))
+	require.Equal(t, http.MethodDelete, method)
+	require.Equal(t, "/api/experimental/platformhub/main/policies/my_policy?changeDescription=Remove%20policy", uri)
 }
 
 func TestPolicy_BuildGetVersionsPath_All(t *testing.T) {

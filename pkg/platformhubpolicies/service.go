@@ -7,7 +7,10 @@ import (
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/newclient"
 )
 
-const template = "/api/platformhub/{gitRef}/policies{/slug}{?skip,take,partialName}"
+const (
+	template       = "/api/platformhub/{gitRef}/policies{/slug}{?skip,take,partialName}"
+	deleteTemplate = "/api/experimental/platformhub/{gitRef}/policies/{slug}{?changeDescription,deleteAllVersions}"
+)
 
 // Add creates and stores new policy in Platform Hub.
 func Add(client newclient.Client, policy PolicyDraft, commitMessage string) (Policy, error) {
@@ -107,6 +110,48 @@ func ActivateVersion(client newclient.Client, policy PublishedPolicyKey) (Publis
 // DeactivateVersion deactivates a published Platform Hub policy version.
 func DeactivateVersion(client newclient.Client, policy PublishedPolicyKey) (PublishedPolicy, error) {
 	return modifyVersionStatus(client, policy, false)
+}
+
+// DeleteOptions are the optional settings for deleting a policy.
+type DeleteOptions struct {
+	// ChangeDescription is the Git commit message.
+	ChangeDescription string
+	// DeleteAllVersions also deletes versions published from other branches,
+	// tags and commits. The server only allows it on the default branch.
+	DeleteAllVersions bool
+}
+
+// Delete deletes a policy from a Git branch or tag, with the versions
+// published from it. It uses an experimental route that the server only
+// serves when the retiring-templates-and-policies feature toggle is on, and
+// returns a not found error otherwise. The server refuses when the active
+// version is one of the versions being deleted.
+func Delete(client newclient.Client, gitRef string, slug string, options DeleteOptions) error {
+	path, err := buildDeletePath(client, gitRef, slug, options)
+	if err != nil {
+		return err
+	}
+
+	return newclient.Delete(client.HttpSession(), path)
+}
+
+func buildDeletePath(client newclient.Client, gitRef string, slug string, options DeleteOptions) (string, error) {
+	if internal.IsEmpty(gitRef) {
+		return "", internal.CreateRequiredParameterIsEmptyOrNilError("gitRef")
+	}
+	if internal.IsEmpty(slug) {
+		return "", internal.CreateRequiredParameterIsEmptyOrNilError("slug")
+	}
+
+	parameters := map[string]any{"gitRef": gitRef, "slug": slug}
+	if options.ChangeDescription != "" {
+		parameters["changeDescription"] = options.ChangeDescription
+	}
+	if options.DeleteAllVersions {
+		parameters["deleteAllVersions"] = true
+	}
+
+	return client.URITemplateCache().Expand(deleteTemplate, parameters)
 }
 
 // PoliciesQuery represents query parameters for listing policies.
