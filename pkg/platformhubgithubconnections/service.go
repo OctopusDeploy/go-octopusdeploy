@@ -7,6 +7,7 @@ import (
 )
 
 const (
+	connectionsPath      = "/api/platformhub/github/connections"
 	connectionsTemplate  = "/api/platformhub/github/connections{?skip,take}"
 	connectionTemplate   = "/api/platformhub/github/connections/{id}"
 	repositoriesTemplate = "/api/platformhub/github/connections/{connectionId}/repositories"
@@ -83,4 +84,69 @@ func GetRepositories(client newclient.Client, connectionID string) ([]*githubcon
 	}
 
 	return response.Repositories, nil
+}
+
+type createCommand struct {
+	InstallationID string   `json:"InstallationId"`
+	RepositoryIDs  []string `json:"RepositoryIds"`
+}
+
+type modifyCommand struct {
+	RepositoryIDs []string `json:"RepositoryIds"`
+}
+
+// Add creates a Platform Hub GitHub App connection for a GitHub App
+// installation and returns the new connection's ID. The server checks the
+// installation and repositories with GitHub using the GitHub token of the
+// user making the request, so it fails for users, including API keys, that
+// haven't authorized the Octopus GitHub App.
+func Add(client newclient.Client, installationID string, repositoryIDs []string) (string, error) {
+	if internal.IsEmpty(installationID) {
+		return "", internal.CreateRequiredParameterIsEmptyOrNilError("installationID")
+	}
+
+	command := createCommand{InstallationID: installationID, RepositoryIDs: nonNil(repositoryIDs)}
+	id, err := newclient.Post[string](client.HttpSession(), connectionsPath, command)
+	if err != nil {
+		return "", err
+	}
+
+	return *id, nil
+}
+
+// Update replaces the repositories a Platform Hub GitHub App connection grants access to.
+func Update(client newclient.Client, id string, repositoryIDs []string) error {
+	if internal.IsEmpty(id) {
+		return internal.CreateRequiredParameterIsEmptyOrNilError("id")
+	}
+
+	path, err := client.URITemplateCache().Expand(connectionTemplate, map[string]any{"id": id})
+	if err != nil {
+		return err
+	}
+
+	_, err = newclient.Put[struct{}](client.HttpSession(), path, modifyCommand{RepositoryIDs: nonNil(repositoryIDs)})
+	return err
+}
+
+// Delete deletes a Platform Hub GitHub App connection.
+func Delete(client newclient.Client, id string) error {
+	if internal.IsEmpty(id) {
+		return internal.CreateRequiredParameterIsEmptyOrNilError("id")
+	}
+
+	path, err := client.URITemplateCache().Expand(connectionTemplate, map[string]any{"id": id})
+	if err != nil {
+		return err
+	}
+
+	return newclient.Delete(client.HttpSession(), path)
+}
+
+// nonNil returns an empty slice for nil, as the server requires the repository IDs.
+func nonNil(values []string) []string {
+	if values == nil {
+		return []string{}
+	}
+	return values
 }

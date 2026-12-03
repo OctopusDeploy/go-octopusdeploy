@@ -1,6 +1,7 @@
 package platformhubgithubconnections
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -155,4 +156,111 @@ func TestGetRepositoriesWithEmptyConnectionID(t *testing.T) {
 	require.Error(t, err)
 	require.Nil(t, repositories)
 	assert.Empty(t, requested)
+}
+
+type recordedRequest struct {
+	Method string
+	URI    string
+	Body   string
+}
+
+// newRecordingClient returns a client pointed at a server that records each
+// request and replies with the given status and payload.
+func newRecordingClient(t *testing.T, requests *[]recordedRequest, status int, payload string) newclient.Client {
+	t.Helper()
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		*requests = append(*requests, recordedRequest{Method: r.Method, URI: r.URL.RequestURI(), Body: string(body)})
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(payload))
+	}))
+	t.Cleanup(server.Close)
+
+	baseURL, err := url.Parse(server.URL + "/")
+	require.NoError(t, err)
+
+	return newclient.NewClient(&newclient.HttpSession{HttpClient: server.Client(), BaseURL: baseURL})
+}
+
+func TestAdd(t *testing.T) {
+	var requests []recordedRequest
+	client := newRecordingClient(t, &requests, http.StatusCreated, `"GitHubAppConnections-3"`)
+
+	id, err := Add(client, "12345", []string{"111", "222"})
+	require.NoError(t, err)
+
+	require.Len(t, requests, 1)
+	assert.Equal(t, http.MethodPost, requests[0].Method)
+	assert.Equal(t, "/api/platformhub/github/connections", requests[0].URI)
+	assert.JSONEq(t, `{"InstallationId":"12345","RepositoryIds":["111","222"]}`, requests[0].Body)
+	assert.Equal(t, "GitHubAppConnections-3", id)
+}
+
+func TestAddSendsEmptyRepositoryList(t *testing.T) {
+	var requests []recordedRequest
+	client := newRecordingClient(t, &requests, http.StatusCreated, `"GitHubAppConnections-3"`)
+
+	_, err := Add(client, "12345", nil)
+	require.NoError(t, err)
+
+	require.Len(t, requests, 1)
+	assert.JSONEq(t, `{"InstallationId":"12345","RepositoryIds":[]}`, requests[0].Body)
+}
+
+func TestAddReturnsServerErrors(t *testing.T) {
+	var requests []recordedRequest
+	client := newRecordingClient(t, &requests, http.StatusBadRequest, `{
+	  "ErrorMessage": "There was a problem with your request.",
+	  "Errors": ["There is no valid GitHub token for the current user. Authorize to continue."]
+	}`)
+
+	id, err := Add(client, "12345", []string{"111"})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "There is no valid GitHub token for the current user")
+	assert.Empty(t, id)
+}
+
+func TestAddInvalid(t *testing.T) {
+	client := newclient.NewClient(&newclient.HttpSession{})
+
+	_, err := Add(client, "", []string{"111"})
+	assert.Error(t, err)
+}
+
+func TestUpdate(t *testing.T) {
+	var requests []recordedRequest
+	client := newRecordingClient(t, &requests, http.StatusOK, `{}`)
+
+	require.NoError(t, Update(client, "GitHubAppConnections-3", []string{"333"}))
+
+	require.Len(t, requests, 1)
+	assert.Equal(t, http.MethodPut, requests[0].Method)
+	assert.Equal(t, "/api/platformhub/github/connections/GitHubAppConnections-3", requests[0].URI)
+	assert.JSONEq(t, `{"RepositoryIds":["333"]}`, requests[0].Body)
+}
+
+func TestUpdateInvalid(t *testing.T) {
+	client := newclient.NewClient(&newclient.HttpSession{})
+
+	assert.Error(t, Update(client, "", []string{"333"}))
+}
+
+func TestDelete(t *testing.T) {
+	var requests []recordedRequest
+	client := newRecordingClient(t, &requests, http.StatusOK, `{}`)
+
+	require.NoError(t, Delete(client, "GitHubAppConnections-3"))
+
+	require.Len(t, requests, 1)
+	assert.Equal(t, http.MethodDelete, requests[0].Method)
+	assert.Equal(t, "/api/platformhub/github/connections/GitHubAppConnections-3", requests[0].URI)
+	assert.Empty(t, requests[0].Body)
+}
+
+func TestDeleteInvalid(t *testing.T) {
+	client := newclient.NewClient(&newclient.HttpSession{})
+
+	assert.Error(t, Delete(client, ""))
 }
