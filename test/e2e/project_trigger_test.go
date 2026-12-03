@@ -359,3 +359,48 @@ func TestProjectTriggerDeployLatestReleaseToEnvironment(t *testing.T) {
 	require.Len(t, projectTriggers.Items, 1)
 	assert.IsType(t, &actions.DeployLatestReleaseToEnvironmentAction{}, projectTriggers.Items[0].Action)
 }
+
+func TestProjectTriggerClearDescription(t *testing.T) {
+	client := getOctopusClient()
+	require.NotNil(t, client)
+
+	space := GetDefaultSpace(t, client)
+	require.NotNil(t, space)
+
+	lifecycle := CreateTestLifecycle(t, client)
+	require.NotNil(t, lifecycle)
+	defer DeleteTestLifecycle(t, client, lifecycle)
+
+	projectGroup := CreateTestProjectGroup(t, client)
+	require.NotNil(t, projectGroup)
+	defer DeleteTestProjectGroup(t, client, projectGroup)
+
+	project := CreateTestProject(t, client, space, lifecycle, projectGroup)
+	require.NotNil(t, project)
+	defer DeleteTestProject(t, client, project)
+
+	action := actions.NewAutoDeployAction(false)
+	filter := filters.NewDeploymentTargetFilter([]string{}, []string{}, []string{"MachineAvailableForDeployment"}, []string{})
+	projectTrigger := triggers.NewProjectTrigger(GetRandomName(), "", false, project, action, filter)
+
+	createdProjectTrigger, err := triggers.Add(client, projectTrigger)
+	require.NoError(t, err)
+	defer New_DeleteTestProjectTrigger(t, client, createdProjectTrigger)
+	assert.Empty(t, createdProjectTrigger.Description)
+
+	createdProjectTrigger.Description = "a description to clear"
+	_, err = triggers.Update(client, createdProjectTrigger)
+	require.NoError(t, err)
+
+	readProjectTrigger, err := triggers.GetById(client, space.ID, createdProjectTrigger.GetID())
+	require.NoError(t, err)
+	assert.Equal(t, "a description to clear", readProjectTrigger.Description)
+
+	readProjectTrigger.Description = ""
+	_, err = triggers.Update(client, readProjectTrigger)
+	require.NoError(t, err)
+
+	clearedProjectTrigger, err := triggers.GetById(client, space.ID, createdProjectTrigger.GetID())
+	require.NoError(t, err)
+	assert.Empty(t, clearedProjectTrigger.Description)
+}

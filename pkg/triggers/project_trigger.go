@@ -13,7 +13,7 @@ import (
 
 type ProjectTrigger struct {
 	Action      actions.ITriggerAction `json:"Action"`
-	Description string                 `json:"Description,omitempty"`
+	Description string                 `json:"Description"`
 	Filter      filters.ITriggerFilter `json:"Filter"`
 	IsDisabled  bool                   `json:"IsDisabled"`
 	Name        string                 `json:"Name"`

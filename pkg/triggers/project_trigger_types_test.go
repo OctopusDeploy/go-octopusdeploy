@@ -179,3 +179,20 @@ func TestDaysPerWeekScheduledTriggerFilterJson(t *testing.T) {
 	newFilter := filters.NewDaysPerWeekScheduledTriggerFilter(time.Date(2022, 9, 13, 9, 0, 0, 0, time.UTC))
 	assert.Equal(t, filters.DaysPerWeekSchedule, newFilter.GetFilterType())
 }
+
+func TestProjectTriggerSerializesEmptyDescription(t *testing.T) {
+	project := projects.NewProject("project", "Lifecycles-1", "ProjectGroups-1")
+	action := actions.NewAutoDeployAction(false)
+	filter := filters.NewCronScheduledTriggerFilter("0 0 2 * * *", "UTC")
+	projectTrigger := triggers.NewProjectTrigger("trigger", "", false, project, action, filter)
+
+	data, err := json.Marshal(projectTrigger)
+	require.NoError(t, err)
+
+	// the server leaves the description unchanged when it is missing, so an
+	// empty one must be sent to clear it
+	var fields map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(data, &fields))
+	require.Contains(t, fields, "Description")
+	assert.JSONEq(t, `""`, string(fields["Description"]))
+}
