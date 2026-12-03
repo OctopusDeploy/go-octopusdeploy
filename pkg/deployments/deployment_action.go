@@ -31,6 +31,16 @@ type DeploymentAction struct {
 	WorkerPool                    string                           `json:"WorkerPoolId,omitempty"`
 	WorkerPoolVariable            string                           `json:"WorkerPoolVariable,omitempty"`
 
+	// The variable fields below scope the action with parameters instead of
+	// fixed values. Platform Hub templates use them.
+	EnvironmentsVariable          string   `json:"EnvironmentsVariable,omitempty"`
+	EnvironmentsVariables         []string `json:"EnvironmentsVariables,omitempty"`
+	ExcludedEnvironmentsVariable  string   `json:"ExcludedEnvironmentsVariable,omitempty"`
+	ExcludedEnvironmentsVariables []string `json:"ExcludedEnvironmentsVariables,omitempty"`
+	ChannelsVariable              string   `json:"ChannelsVariable,omitempty"`
+	TenantTagsVariable            string   `json:"TenantTagsVariable,omitempty"`
+	TenantTagsVariables           []string `json:"TenantTagsVariables,omitempty"`
+
 	resources.Resource
 }
 
