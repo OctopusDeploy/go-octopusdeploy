@@ -38,6 +38,10 @@ func FromJson(rawMessage *json.RawMessage) (ITriggerAction, error) {
 		var action *CreateReleaseAction
 		err := json.Unmarshal(*rawMessage, &action)
 		return action, err
+	case DeployLatestReleaseToEnvironment:
+		var action *DeployLatestReleaseToEnvironmentAction
+		err := json.Unmarshal(*rawMessage, &action)
+		return action, err
 	}
 
 	return nil, fmt.Errorf("unable to unmarshal action from JSON")

@@ -8,11 +8,11 @@ import (
 	"strings"
 )
 
-const _FilterTypeName = "ContinuousDailyScheduleCronExpressionScheduleDailyScheduleDaysPerMonthScheduleDaysPerWeekScheduleMachineFilterOnceDailyScheduleFeedFilterGitFilterWebhookFilter"
+const _FilterTypeName = "ContinuousDailyScheduleCronExpressionScheduleDailyScheduleDaysPerMonthScheduleDaysPerWeekScheduleMachineFilterOnceDailyScheduleFeedFilterGitFilterWebhookFilterArcFeedFilter"
 
-var _FilterTypeIndex = [...]uint8{0, 23, 45, 58, 78, 97, 110, 127, 137, 146, 159}
+var _FilterTypeIndex = [...]uint8{0, 23, 45, 58, 78, 97, 110, 127, 137, 146, 159, 172}
 
-const _FilterTypeLowerName = "continuousdailyschedulecronexpressionscheduledailyscheduledayspermonthscheduledaysperweekschedulemachinefilteroncedailyschedulefeedfiltergitfilterwebhookfilter"
+const _FilterTypeLowerName = "continuousdailyschedulecronexpressionscheduledailyscheduledayspermonthscheduledaysperweekschedulemachinefilteroncedailyschedulefeedfiltergitfilterwebhookfilterarcfeedfilter"
 
 func (i FilterType) String() string {
 	if i < 0 || i >= FilterType(len(_FilterTypeIndex)-1) {
@@ -35,9 +35,10 @@ func _FilterTypeNoOp() {
 	_ = x[FeedFilter-(7)]
 	_ = x[GitFilter-(8)]
 	_ = x[WebhookFilter-(9)]
+	_ = x[ArcFeedFilter-(10)]
 }
 
-var _FilterTypeValues = []FilterType{ContinuousDailySchedule, CronExpressionSchedule, DailySchedule, DaysPerMonthSchedule, DaysPerWeekSchedule, MachineFilter, OnceDailySchedule, FeedFilter, GitFilter, WebhookFilter}
+var _FilterTypeValues = []FilterType{ContinuousDailySchedule, CronExpressionSchedule, DailySchedule, DaysPerMonthSchedule, DaysPerWeekSchedule, MachineFilter, OnceDailySchedule, FeedFilter, GitFilter, WebhookFilter, ArcFeedFilter}
 
 var _FilterTypeNameToValueMap = map[string]FilterType{
 	_FilterTypeName[0:23]:         ContinuousDailySchedule,
@@ -60,6 +61,8 @@ var _FilterTypeNameToValueMap = map[string]FilterType{
 	_FilterTypeLowerName[137:146]: GitFilter,
 	_FilterTypeName[146:159]:      WebhookFilter,
 	_FilterTypeLowerName[146:159]: WebhookFilter,
+	_FilterTypeName[159:172]:      ArcFeedFilter,
+	_FilterTypeLowerName[159:172]: ArcFeedFilter,
 }
 
 var _FilterTypeNames = []string{
@@ -73,6 +76,7 @@ var _FilterTypeNames = []string{
 	_FilterTypeName[127:137],
 	_FilterTypeName[137:146],
 	_FilterTypeName[146:159],
+	_FilterTypeName[159:172],
 }
 
 // FilterTypeString retrieves an enum value from the enum constants string name.

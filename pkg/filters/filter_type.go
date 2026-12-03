@@ -13,4 +13,5 @@ const (
 	FeedFilter
 	GitFilter
 	WebhookFilter
+	ArcFeedFilter
 )

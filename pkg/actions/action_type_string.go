@@ -8,11 +8,11 @@ import (
 	"strings"
 )
 
-const _ActionTypeName = "AutoDeployDeployLatestReleaseDeployNewReleaseRunRunbookCreateRelease"
+const _ActionTypeName = "AutoDeployDeployLatestReleaseDeployNewReleaseRunRunbookCreateReleaseDeployLatestReleaseToEnvironment"
 
-var _ActionTypeIndex = [...]uint8{0, 10, 29, 45, 55, 68}
+var _ActionTypeIndex = [...]uint8{0, 10, 29, 45, 55, 68, 100}
 
-const _ActionTypeLowerName = "autodeploydeploylatestreleasedeploynewreleaserunrunbookcreaterelease"
+const _ActionTypeLowerName = "autodeploydeploylatestreleasedeploynewreleaserunrunbookcreatereleasedeploylatestreleasetoenvironment"
 
 func (i ActionType) String() string {
 	if i < 0 || i >= ActionType(len(_ActionTypeIndex)-1) {
@@ -30,21 +30,24 @@ func _ActionTypeNoOp() {
 	_ = x[DeployNewRelease-(2)]
 	_ = x[RunRunbook-(3)]
 	_ = x[CreateRelease-(4)]
+	_ = x[DeployLatestReleaseToEnvironment-(5)]
 }
 
-var _ActionTypeValues = []ActionType{AutoDeploy, DeployLatestRelease, DeployNewRelease, RunRunbook, CreateRelease}
+var _ActionTypeValues = []ActionType{AutoDeploy, DeployLatestRelease, DeployNewRelease, RunRunbook, CreateRelease, DeployLatestReleaseToEnvironment}
 
 var _ActionTypeNameToValueMap = map[string]ActionType{
-	_ActionTypeName[0:10]:       AutoDeploy,
-	_ActionTypeLowerName[0:10]:  AutoDeploy,
-	_ActionTypeName[10:29]:      DeployLatestRelease,
-	_ActionTypeLowerName[10:29]: DeployLatestRelease,
-	_ActionTypeName[29:45]:      DeployNewRelease,
-	_ActionTypeLowerName[29:45]: DeployNewRelease,
-	_ActionTypeName[45:55]:      RunRunbook,
-	_ActionTypeLowerName[45:55]: RunRunbook,
-	_ActionTypeName[55:68]:      CreateRelease,
-	_ActionTypeLowerName[55:68]: CreateRelease,
+	_ActionTypeName[0:10]:        AutoDeploy,
+	_ActionTypeLowerName[0:10]:   AutoDeploy,
+	_ActionTypeName[10:29]:       DeployLatestRelease,
+	_ActionTypeLowerName[10:29]:  DeployLatestRelease,
+	_ActionTypeName[29:45]:       DeployNewRelease,
+	_ActionTypeLowerName[29:45]:  DeployNewRelease,
+	_ActionTypeName[45:55]:       RunRunbook,
+	_ActionTypeLowerName[45:55]:  RunRunbook,
+	_ActionTypeName[55:68]:       CreateRelease,
+	_ActionTypeLowerName[55:68]:  CreateRelease,
+	_ActionTypeName[68:100]:      DeployLatestReleaseToEnvironment,
+	_ActionTypeLowerName[68:100]: DeployLatestReleaseToEnvironment,
 }
 
 var _ActionTypeNames = []string{
@@ -53,6 +56,7 @@ var _ActionTypeNames = []string{
 	_ActionTypeName[29:45],
 	_ActionTypeName[45:55],
 	_ActionTypeName[55:68],
+	_ActionTypeName[68:100],
 }
 
 // ActionTypeString retrieves an enum value from the enum constants string name.

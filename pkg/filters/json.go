@@ -35,7 +35,9 @@ func FromJson(rawMessage *json.RawMessage) (ITriggerFilter, error) {
 		err := json.Unmarshal(*rawMessage, &filter)
 		return filter, err
 	case DaysPerWeekSchedule:
-		// TODO: sort this out
+		var filter *DaysPerWeekScheduledTriggerFilter
+		err := json.Unmarshal(*rawMessage, &filter)
+		return filter, err
 	case MachineFilter:
 		var filter *DeploymentTargetFilter
 		err := json.Unmarshal(*rawMessage, &filter)
@@ -54,6 +56,10 @@ func FromJson(rawMessage *json.RawMessage) (ITriggerFilter, error) {
 		return filter, err
 	case WebhookFilter:
 		var filter *WebhookTriggerFilter
+		err := json.Unmarshal(*rawMessage, &filter)
+		return filter, err
+	case ArcFeedFilter:
+		var filter *ArcFeedTriggerFilter
 		err := json.Unmarshal(*rawMessage, &filter)
 		return filter, err
 	}

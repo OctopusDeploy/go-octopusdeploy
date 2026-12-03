@@ -12,7 +12,10 @@ import (
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/client"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/environments"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/filters"
+	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/lifecycles"
+	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/newclient"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/projects"
+	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/resources"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/triggers"
 )
 
@@ -296,4 +299,63 @@ func New_TestProjectTriggerGetAll(t *testing.T) {
 	projectTriggers, err := triggers.GetAll(client, space.ID)
 	require.NoError(t, err)
 	require.NotNil(t, projectTriggers)
+}
+
+func TestProjectTriggerDeployLatestReleaseToEnvironment(t *testing.T) {
+	client := getOctopusClient()
+	require.NotNil(t, client)
+
+	space := GetDefaultSpace(t, client)
+	require.NotNil(t, space)
+
+	environment := CreateTestEnvironment(t, client)
+	require.NotNil(t, environment)
+	defer DeleteTestEnvironment(t, client, environment)
+
+	// the destination environment must be in the first phase of the project lifecycle
+	phase := lifecycles.NewPhase(GetRandomName())
+	phase.OptionalDeploymentTargets = []string{environment.GetID()}
+	lifecycle := lifecycles.NewLifecycle(GetRandomName())
+	lifecycle.Phases = []*lifecycles.Phase{phase}
+	lifecycle, err := client.Lifecycles.Add(lifecycle)
+	require.NoError(t, err)
+	defer DeleteTestLifecycle(t, client, lifecycle)
+
+	projectGroup := CreateTestProjectGroup(t, client)
+	require.NotNil(t, projectGroup)
+	defer DeleteTestProjectGroup(t, client, projectGroup)
+
+	project := CreateTestProject(t, client, space, lifecycle, projectGroup)
+	require.NotNil(t, project)
+	defer DeleteTestProject(t, client, project)
+
+	start := time.Date(2026, 1, 6, 9, 0, 0, 0, time.UTC)
+	action := actions.NewDeployLatestReleaseToEnvironmentAction(environment.GetID(), false, "")
+	filter := filters.NewOnceDailyScheduledTriggerFilter([]filters.Weekday{filters.Tuesday}, start)
+	projectTrigger := triggers.NewProjectTrigger(GetRandomName(), "", true, project, action, filter)
+
+	createdProjectTrigger, err := triggers.Add(client, projectTrigger)
+	require.NoError(t, err)
+	defer New_DeleteTestProjectTrigger(t, client, createdProjectTrigger)
+
+	readProjectTrigger, err := triggers.GetById(client, space.ID, createdProjectTrigger.GetID())
+	require.NoError(t, err)
+	readAction, ok := readProjectTrigger.Action.(*actions.DeployLatestReleaseToEnvironmentAction)
+	require.True(t, ok, "expected a DeployLatestReleaseToEnvironmentAction, got %T", readProjectTrigger.Action)
+	assert.Equal(t, actions.DeployLatestReleaseToEnvironment, readAction.GetActionType())
+	assert.Equal(t, environment.GetID(), readAction.Environment)
+	assert.False(t, readAction.ShouldRedeploy)
+
+	readAction.ShouldRedeploy = true
+	updatedProjectTrigger, err := triggers.Update(client, readProjectTrigger)
+	require.NoError(t, err)
+	updatedAction, ok := updatedProjectTrigger.Action.(*actions.DeployLatestReleaseToEnvironmentAction)
+	require.True(t, ok)
+	assert.True(t, updatedAction.ShouldRedeploy)
+
+	// the trigger is also read when listing the project's triggers
+	projectTriggers, err := newclient.Get[resources.Resources[*triggers.ProjectTrigger]](client.HttpSession(), "/api/"+space.ID+"/projects/"+project.GetID()+"/triggers")
+	require.NoError(t, err)
+	require.Len(t, projectTriggers.Items, 1)
+	assert.IsType(t, &actions.DeployLatestReleaseToEnvironmentAction{}, projectTriggers.Items[0].Action)
 }

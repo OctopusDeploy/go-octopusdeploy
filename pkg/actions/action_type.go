@@ -8,4 +8,5 @@ const (
 	DeployNewRelease
 	RunRunbook
 	CreateRelease
+	DeployLatestReleaseToEnvironment
 )
