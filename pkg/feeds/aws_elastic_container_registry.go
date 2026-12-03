@@ -15,6 +15,9 @@ type AwsElasticContainerRegistry struct {
 	Region             string                                         `json:"Region" validate:"required"`
 	SecretKey          *core.SensitiveValue                           `json:"SecretKey,omitempty"`
 	OidcAuthentication *AwsElasticContainerRegistryOidcAuthentication `json:"OidcAuthentication,omitempty"`
+	// UseMachineCredentials is true when the feed authenticates with the
+	// credentials of the machine that acquires packages.
+	UseMachineCredentials bool `json:"UseMachineCredentials,omitempty"`
 
 	feed
 }

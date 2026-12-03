@@ -10,6 +10,7 @@ import (
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/client"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/core"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/feeds"
+	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/newclient"
 )
 
 func AssertEqualFeeds(t *testing.T, expected feeds.IFeed, actual feeds.IFeed) {
@@ -513,5 +514,80 @@ func DeleteTestFeed_NewClient(t *testing.T, client *client.Client, feed feeds.IF
 		deletedFeed, err := feeds.GetByID(client, feed.GetSpaceID(), feed.GetID())
 		require.Error(t, err)
 		require.Nil(t, deletedFeed)
+	}
+}
+
+// TestFeedServiceGetByIDWithoutCredentials reads back feeds that the server
+// stores without the credentials the client constructors require on create.
+func TestFeedServiceGetByIDWithoutCredentials(t *testing.T) {
+	octopusClient := getOctopusClient()
+	require.NotNil(t, octopusClient)
+	spaceID := octopusClient.GetSpaceID()
+
+	testCases := []struct {
+		feedType feeds.FeedType
+		payload  map[string]any
+		check    func(t *testing.T, feed feeds.IFeed)
+	}{
+		{
+			feedType: feeds.FeedTypeAwsElasticContainerRegistry,
+			payload:  map[string]any{"Region": "us-east-1", "UseMachineCredentials": true},
+			check: func(t *testing.T, feed feeds.IFeed) {
+				ecr := feed.(*feeds.AwsElasticContainerRegistry)
+				assert.Equal(t, "us-east-1", ecr.Region)
+				assert.True(t, ecr.UseMachineCredentials)
+				assert.Empty(t, ecr.AccessKey)
+				assert.Nil(t, ecr.OidcAuthentication)
+			},
+		},
+		{
+			feedType: feeds.FeedTypeAzureContainerRegistry,
+			payload:  map[string]any{"FeedUri": "https://example.azurecr.io", "Username": "username-only"},
+			check: func(t *testing.T, feed feeds.IFeed) {
+				acr := feed.(*feeds.AzureContainerRegistry)
+				assert.Equal(t, "https://example.azurecr.io", acr.FeedURI)
+				assert.Equal(t, "username-only", acr.GetUsername())
+				require.NotNil(t, acr.GetPassword())
+				assert.False(t, acr.GetPassword().HasValue)
+			},
+		},
+		{
+			feedType: feeds.FeedTypeGcsStorage,
+			payload:  map[string]any{"UseServiceAccountKey": false},
+			check: func(t *testing.T, feed feeds.IFeed) {
+				gcs := feed.(*feeds.GcsStorageFeed)
+				assert.False(t, gcs.UseServiceAccountKey)
+				assert.Nil(t, gcs.ServiceAccountJsonKey)
+				assert.Nil(t, gcs.OidcAuthentication)
+			},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(string(tc.feedType), func(t *testing.T) {
+			name := internal.GetRandomName()
+			tc.payload["Name"] = name
+			tc.payload["FeedType"] = tc.feedType
+
+			// created through the raw API because the client constructors
+			// reject these feeds
+			created, err := newclient.Post[feeds.FeedResource](octopusClient.HttpSession(), "/api/"+spaceID+"/feeds", tc.payload)
+			require.NoError(t, err)
+			t.Cleanup(func() {
+				require.NoError(t, feeds.DeleteByID(octopusClient, spaceID, created.GetID()))
+			})
+
+			feed, err := feeds.GetByID(octopusClient, spaceID, created.GetID())
+			require.NoError(t, err)
+			require.NotNil(t, feed)
+			assert.Equal(t, tc.feedType, feed.GetFeedType())
+			assert.Equal(t, name, feed.GetName())
+			tc.check(t, feed)
+
+			found, err := feeds.Get(octopusClient, spaceID, feeds.FeedsQuery{IDs: []string{created.GetID()}})
+			require.NoError(t, err)
+			require.Len(t, found.Items, 1)
+			assert.Equal(t, created.GetID(), found.Items[0].GetID())
+		})
 	}
 }

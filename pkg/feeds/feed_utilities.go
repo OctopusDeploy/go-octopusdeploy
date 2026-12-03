@@ -27,11 +27,17 @@ func ToFeed(feedResource *FeedResource) (IFeed, error) {
 				awsOidc = aws
 			}
 		}
-		awsElasticContainerRegistry, err := NewAwsElasticContainerRegistry(feedResource.GetName(), feedResource.AccessKey, feedResource.SecretKey, feedResource.Region, awsOidc)
-		if err != nil {
-			return nil, err
+		// Built directly rather than with NewAwsElasticContainerRegistry: the
+		// server stores feeds that the constructor's create-time checks reject,
+		// such as one using machine credentials with no access key.
+		feed = &AwsElasticContainerRegistry{
+			AccessKey:             feedResource.AccessKey,
+			Region:                feedResource.Region,
+			SecretKey:             feedResource.SecretKey,
+			OidcAuthentication:    awsOidc,
+			UseMachineCredentials: feedResource.UseMachineCredentials,
+			feed:                  *newFeed(feedResource.GetName(), FeedTypeAwsElasticContainerRegistry),
 		}
-		feed = awsElasticContainerRegistry
 	case FeedTypeAzureContainerRegistry:
 		var azureOidc *AzureContainerRegistryOidcAuthentication
 		if feedResource.OidcAuthentication != nil {
@@ -39,16 +45,12 @@ func ToFeed(feedResource *FeedResource) (IFeed, error) {
 				azureOidc = azure
 			}
 		}
-		azureContainerRegistry, err := NewAzureContainerRegistry(feedResource.GetName(), feedResource.GetUsername(), feedResource.GetPassword(), azureOidc)
-		if err != nil {
-			return nil, err
+		// Built directly rather than with NewAzureContainerRegistry so a
+		// username without a password, which the server accepts, can be read.
+		feed = &AzureContainerRegistry{
+			OidcAuthentication:      azureOidc,
+			DockerContainerRegistry: *toDockerContainerRegistry(feedResource),
 		}
-		azureContainerRegistry.APIVersion = feedResource.APIVersion
-		azureContainerRegistry.DownloadAttempts = feedResource.DownloadAttempts
-		azureContainerRegistry.DownloadRetryBackoffSeconds = feedResource.DownloadRetryBackoffSeconds
-		azureContainerRegistry.FeedURI = feedResource.FeedURI
-		azureContainerRegistry.RegistryPath = feedResource.RegistryPath
-		feed = azureContainerRegistry
 	case FeedTypeBuiltIn:
 		builtInFeed, err := NewBuiltInFeed(feedResource.GetName())
 		if err != nil {
@@ -87,16 +89,12 @@ func ToFeed(feedResource *FeedResource) (IFeed, error) {
 				googleOidc = google
 			}
 		}
-		googleContainerRegistry, err := NewGoogleContainerRegistry(feedResource.GetName(), feedResource.GetUsername(), feedResource.GetPassword(), googleOidc)
-		if err != nil {
-			return nil, err
+		// Built directly rather than with NewGoogleContainerRegistry so a
+		// username without a password, which the server accepts, can be read.
+		feed = &GoogleContainerRegistry{
+			OidcAuthentication:      googleOidc,
+			DockerContainerRegistry: *toDockerContainerRegistry(feedResource),
 		}
-		googleContainerRegistry.APIVersion = feedResource.APIVersion
-		googleContainerRegistry.DownloadAttempts = feedResource.DownloadAttempts
-		googleContainerRegistry.DownloadRetryBackoffSeconds = feedResource.DownloadRetryBackoffSeconds
-		googleContainerRegistry.FeedURI = feedResource.FeedURI
-		googleContainerRegistry.RegistryPath = feedResource.RegistryPath
-		feed = googleContainerRegistry
 	case FeedTypeHelm:
 		helmFeed, err := NewHelmFeed(feedResource.GetName())
 		if err != nil {
@@ -148,11 +146,14 @@ func ToFeed(feedResource *FeedResource) (IFeed, error) {
 		}
 		feed = artifactoryGenericFeed
 	case FeedTypeS3:
-		s3Feed, err := NewS3Feed(feedResource.GetName(), feedResource.AccessKey, feedResource.SecretKey, feedResource.UseMachineCredentials)
-		if err != nil {
-			return nil, err
+		// Built directly rather than with NewS3Feed so a feed stored without
+		// keys can still be read.
+		feed = &S3Feed{
+			AccessKey:             feedResource.AccessKey,
+			SecretKey:             feedResource.SecretKey,
+			UseMachineCredentials: feedResource.UseMachineCredentials,
+			feed:                  *newFeed(feedResource.GetName(), FeedTypeS3),
 		}
-		feed = s3Feed
 	case FeedTypeGcsStorage:
 		var googleOidc *GoogleContainerRegistryOidcAuthentication
 		if feedResource.OidcAuthentication != nil {
@@ -160,13 +161,18 @@ func ToFeed(feedResource *FeedResource) (IFeed, error) {
 				googleOidc = google
 			}
 		}
-		gcsFeed, err := NewGcsStorageFeed(feedResource.GetName(), feedResource.UseServiceAccountKey, feedResource.ServiceAccountJsonKey, feedResource.Project, googleOidc)
-		if err != nil {
-			return nil, err
+		// Built directly rather than with NewGcsStorageFeed so a feed with
+		// neither a service account key nor OIDC, which the server accepts,
+		// can be read.
+		feed = &GcsStorageFeed{
+			UseServiceAccountKey:        feedResource.UseServiceAccountKey,
+			ServiceAccountJsonKey:       feedResource.ServiceAccountJsonKey,
+			Project:                     feedResource.Project,
+			OidcAuthentication:          googleOidc,
+			DownloadAttempts:            feedResource.DownloadAttempts,
+			DownloadRetryBackoffSeconds: feedResource.DownloadRetryBackoffSeconds,
+			feed:                        *newFeed(feedResource.GetName(), FeedTypeGcsStorage),
 		}
-		gcsFeed.DownloadAttempts = feedResource.DownloadAttempts
-		gcsFeed.DownloadRetryBackoffSeconds = feedResource.DownloadRetryBackoffSeconds
-		feed = gcsFeed
 	case FeedTypeOCIRegistry:
 		ociFeed, err := NewOCIRegistryFeed(feedResource.GetName())
 		if err != nil {
@@ -199,6 +205,19 @@ func ToFeed(feedResource *FeedResource) (IFeed, error) {
 	return feed, nil
 }
 
+// toDockerContainerRegistry maps the Docker registry fields shared by the
+// container registry feed types without applying create-time validation.
+func toDockerContainerRegistry(feedResource *FeedResource) *DockerContainerRegistry {
+	return &DockerContainerRegistry{
+		APIVersion:                  feedResource.APIVersion,
+		DownloadAttempts:            feedResource.DownloadAttempts,
+		DownloadRetryBackoffSeconds: feedResource.DownloadRetryBackoffSeconds,
+		FeedURI:                     feedResource.FeedURI,
+		RegistryPath:                feedResource.RegistryPath,
+		feed:                        *newFeed(feedResource.GetName(), feedResource.GetFeedType()),
+	}
+}
+
 func ToFeeds(feedResources *resources.Resources[*FeedResource]) *Feeds {
 	return &Feeds{
 		Items:        ToFeedArray(feedResources.Items),
@@ -224,6 +243,7 @@ func ToFeedResource(feed IFeed) (*FeedResource, error) {
 		feedResource.AccessKey = awsElasticContainerRegistry.AccessKey
 		feedResource.Region = awsElasticContainerRegistry.Region
 		feedResource.SecretKey = awsElasticContainerRegistry.SecretKey
+		feedResource.UseMachineCredentials = awsElasticContainerRegistry.UseMachineCredentials
 		if awsElasticContainerRegistry.OidcAuthentication != nil {
 			feedResource.OidcAuthentication = NewAwsOidcAuthentication(
 				awsElasticContainerRegistry.OidcAuthentication.SessionDuration,
