@@ -30,7 +30,10 @@ func Add(client newclient.Client, scriptModule *variables.ScriptModule) (*variab
 		return nil, err
 	}
 
-	scriptModuleResponse, _ := newclient.Post[variables.ScriptModule](client.HttpSession(), expandedUri, scriptModule)
+	scriptModuleResponse, err := newclient.Post[variables.ScriptModule](client.HttpSession(), expandedUri, scriptModule)
+	if err != nil {
+		return nil, err
+	}
 
 	// update associated variable set; add script body and syntax
 	variablesPath, err := client.URITemplateCache().Expand(uritemplates.Variables, map[string]any{
@@ -183,7 +186,10 @@ func Update(client newclient.Client, scriptModule *variables.ScriptModule) (*var
 		}
 	}
 
-	updatedVariableSet, _ := newclient.Put[variables.VariableSet](client.HttpSession(), variablesPath, variableSet)
+	updatedVariableSet, err := newclient.Put[variables.VariableSet](client.HttpSession(), variablesPath, variableSet)
+	if err != nil {
+		return nil, err
+	}
 
 	for _, variable := range updatedVariableSet.Variables {
 		if strings.HasPrefix(variable.Name, "Octopus.Script.Module[") {
