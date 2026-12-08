@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.124.2](https://github.com/OctopusDeploy/go-octopusdeploy/compare/v2.124.1...v2.124.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* return API errors from script module Add and Update ([#507](https://github.com/OctopusDeploy/go-octopusdeploy/issues/507)) ([5c22af2](https://github.com/OctopusDeploy/go-octopusdeploy/commit/5c22af28c63c0038bdda544247e5aa81d061c038))
+
 ## [2.124.1](https://github.com/OctopusDeploy/go-octopusdeploy/compare/v2.124.0...v2.124.1) (2026-11-23)
 
 
