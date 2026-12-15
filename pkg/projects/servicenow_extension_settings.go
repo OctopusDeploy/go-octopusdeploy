@@ -7,11 +7,44 @@ import (
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/extensions"
 )
 
+// ServiceNowStateTransitionTarget is the state that a change request is moved to
+// after a deployment completes.
+type ServiceNowStateTransitionTarget string
+
+const (
+	ServiceNowStateTransitionTargetNone   = ServiceNowStateTransitionTarget("None")
+	ServiceNowStateTransitionTargetReview = ServiceNowStateTransitionTarget("Review")
+	ServiceNowStateTransitionTargetClosed = ServiceNowStateTransitionTarget("Closed")
+)
+
+const (
+	serviceNowAutomaticStateTransitionKey       = "AutomaticStateTransition"
+	serviceNowAutomaticStateTransitionTargetKey = "AutomaticStateTransitionTarget"
+	serviceNowChangeControlledKey               = "ServiceNowChangeControlled"
+	serviceNowConnectionIDKey                   = "ServiceNowConnectionId"
+	serviceNowRunbookIDsKey                     = "ServiceNowRunbookIds"
+	serviceNowStandardChangeTemplateNameKey     = "StandardChangeTemplateName"
+)
+
 type ServiceNowExtensionSettings struct {
+	// Deprecated: the server ignores this value and derives it from AutomaticStateTransitionTarget.
+	// Use AutomaticStateTransitionTarget instead.
 	IsStateAutomaticallyTransitioned bool
-	StandardChangeTemplateName       string
+
+	// AutomaticStateTransitionTarget is the state a standard change is moved to after a deployment.
+	// An empty value is sent as ServiceNowStateTransitionTargetNone.
+	AutomaticStateTransitionTarget ServiceNowStateTransitionTarget
+
+	// RunbookIDs are the runbooks in this project that require an approved change request.
+	RunbookIDs []string
+
+	StandardChangeTemplateName string
 
 	ext.ConnectedChangeControlExtensionSettings
+
+	// otherValues holds values this client doesn't model, so that a read followed
+	// by an update doesn't remove settings that only the server knows about.
+	otherValues map[string]interface{}
 }
 
 // NewServiceNowExtensionSettings creates an instance of extension settings for ServiceNow.
@@ -52,18 +85,38 @@ func (s *ServiceNowExtensionSettings) SetIsChangeControlled(isChangeControlled b
 // Every value is always written, including an empty StandardChangeTemplateName.
 // The server treats empty as "no standard change template", and the portal reads
 // the key back without guarding against it being absent.
+//
+// The server replaces all of a project's extension settings on update, so values
+// read from the server that this client doesn't model are written back unchanged.
 func (s ServiceNowExtensionSettings) MarshalJSON() ([]byte, error) {
+	values := make(map[string]interface{}, len(s.otherValues)+6)
+	for k, v := range s.otherValues {
+		values[k] = v
+	}
+
+	target := s.AutomaticStateTransitionTarget
+	if target == "" {
+		target = ServiceNowStateTransitionTargetNone
+	}
+
+	runbookIDs := s.RunbookIDs
+	if runbookIDs == nil {
+		runbookIDs = []string{}
+	}
+
+	values[serviceNowAutomaticStateTransitionKey] = s.IsStateAutomaticallyTransitioned
+	values[serviceNowAutomaticStateTransitionTargetKey] = target
+	values[serviceNowRunbookIDsKey] = runbookIDs
+	values[serviceNowStandardChangeTemplateNameKey] = s.StandardChangeTemplateName
+	values[serviceNowChangeControlledKey] = s.IsChangeControlled()
+	values[serviceNowConnectionIDKey] = s.ConnectionID()
+
 	extensionSettings := struct {
 		ExtensionID extensions.ExtensionID `json:"ExtensionId"`
 		Values      map[string]interface{} `json:"Values"`
 	}{
 		ExtensionID: s.ExtensionID(),
-		Values: map[string]interface{}{
-			"AutomaticStateTransition":   s.IsStateAutomaticallyTransitioned,
-			"StandardChangeTemplateName": s.StandardChangeTemplateName,
-			"ServiceNowChangeControlled": s.IsChangeControlled(),
-			"ServiceNowConnectionId":     s.ConnectionID(),
-		},
+		Values:      values,
 	}
 
 	return json.Marshal(extensionSettings)
@@ -86,26 +139,49 @@ func (s *ServiceNowExtensionSettings) UnmarshalJSON(b []byte) error {
 	}
 
 	s.SetExtensionID(fields.ExtensionID)
+	s.otherValues = nil
 
 	for k, v := range fields.Values {
 		switch k {
-		case "AutomaticStateTransition":
+		case serviceNowAutomaticStateTransitionKey:
 			if value, ok := v.(bool); ok {
 				s.IsStateAutomaticallyTransitioned = value
 			}
-		case "StandardChangeTemplateName":
+		case serviceNowAutomaticStateTransitionTargetKey:
+			if value, ok := v.(string); ok {
+				s.AutomaticStateTransitionTarget = ServiceNowStateTransitionTarget(value)
+			}
+		case serviceNowRunbookIDsKey:
+			if values, ok := v.([]interface{}); ok {
+				s.RunbookIDs = make([]string, 0, len(values))
+				for _, item := range values {
+					if id, ok := item.(string); ok {
+						s.RunbookIDs = append(s.RunbookIDs, id)
+					}
+				}
+			}
+		case serviceNowStandardChangeTemplateNameKey:
 			if value, ok := v.(string); ok {
 				s.StandardChangeTemplateName = value
 			}
-		case "ServiceNowChangeControlled":
+		case serviceNowChangeControlledKey:
 			if value, ok := v.(bool); ok {
 				s.SetIsChangeControlled(value)
 			}
-		case "ServiceNowConnectionId":
+		case serviceNowConnectionIDKey:
 			if value, ok := v.(string); ok {
 				s.SetConnectionID(value)
 			}
+		default:
+			if s.otherValues == nil {
+				s.otherValues = map[string]interface{}{}
+			}
+			s.otherValues[k] = v
 		}
+	}
+
+	if s.AutomaticStateTransitionTarget == "" {
+		s.AutomaticStateTransitionTarget = ServiceNowStateTransitionTargetNone
 	}
 
 	return nil

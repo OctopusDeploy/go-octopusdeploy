@@ -41,6 +41,7 @@ func TestExtensionSettingsMarshalJSON(t *testing.T) {
 			"Values": {
 				"JsmChangeControlled": %v,
 				"JsmConnectionId": "%s",
+				"JsmRunbookIds": [],
 				"ServiceDeskProjectName": "%s"
 			}
 		},
@@ -48,6 +49,8 @@ func TestExtensionSettingsMarshalJSON(t *testing.T) {
 			"ExtensionId": "%s",
 			"Values": {
 				"AutomaticStateTransition": %v,
+				"AutomaticStateTransitionTarget": "None",
+				"ServiceNowRunbookIds": [],
 				"ServiceNowChangeControlled": %v,
 				"ServiceNowConnectionId": "%s",
 				"StandardChangeTemplateName": "%s"

@@ -54,6 +54,8 @@ func TestServiceNowExtensionSettingsMarshalJSON(t *testing.T) {
 		"ExtensionId": "%s",
 		"Values": {
 			"AutomaticStateTransition": %v,
+			"AutomaticStateTransitionTarget": "None",
+			"ServiceNowRunbookIds": [],
 			"StandardChangeTemplateName": "%s",
 			"ServiceNowChangeControlled": %v,
 			"ServiceNowConnectionId": "%s"
@@ -74,6 +76,8 @@ func TestServiceNowExtensionSettingsMarshalJSONWithoutStandardChangeTemplateName
 		"ExtensionId": "%s",
 		"Values": {
 			"AutomaticStateTransition": false,
+			"AutomaticStateTransitionTarget": "None",
+			"ServiceNowRunbookIds": [],
 			"StandardChangeTemplateName": "",
 			"ServiceNowChangeControlled": true,
 			"ServiceNowConnectionId": "%s"
@@ -148,4 +152,32 @@ func TestServiceNowExtensionSettingsUnmarshalJSONWithMissingStandardChangeTempla
 	require.Equal(t, connectionID, serviceNowExtensionSettings.ConnectionID())
 	require.True(t, serviceNowExtensionSettings.IsChangeControlled())
 	require.Empty(t, serviceNowExtensionSettings.StandardChangeTemplateName)
+}
+
+// A project read from the server and saved again must keep every ServiceNow value,
+// including ones this client doesn't model. The server replaces all extension
+// settings on update, so anything dropped here is lost (FD-1187).
+func TestServiceNowExtensionSettingsRoundTripKeepsAllValues(t *testing.T) {
+	inputJSON := fmt.Sprintf(`{
+		"ExtensionId": "%s",
+		"Values": {
+			"AutomaticStateTransition": false,
+			"AutomaticStateTransitionTarget": "Closed",
+			"ServiceNowRunbookIds": ["Runbooks-1", "Runbooks-2"],
+			"StandardChangeTemplateName": "",
+			"ServiceNowChangeControlled": true,
+			"ServiceNowConnectionId": "connection-1",
+			"SomeFutureSetting": {"Nested": 1}
+		}
+	}`, extensions.ServiceNowExtensionID)
+
+	var serviceNowExtensionSettings projects.ServiceNowExtensionSettings
+	require.NoError(t, json.Unmarshal([]byte(inputJSON), &serviceNowExtensionSettings))
+	require.Equal(t, projects.ServiceNowStateTransitionTargetClosed, serviceNowExtensionSettings.AutomaticStateTransitionTarget)
+	require.Equal(t, []string{"Runbooks-1", "Runbooks-2"}, serviceNowExtensionSettings.RunbookIDs)
+
+	outputJSON, err := json.Marshal(serviceNowExtensionSettings)
+	require.NoError(t, err)
+
+	jsonassert.New(t).Assertf(inputJSON, "%s", string(outputJSON))
 }
