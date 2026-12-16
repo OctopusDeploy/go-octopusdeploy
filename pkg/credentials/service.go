@@ -192,3 +192,60 @@ func Update(client newclient.Client, gitCredential *Resource) (*Resource, error)
 func DeleteByID(client newclient.Client, spaceID string, ID string) error {
 	return newclient.DeleteByID(client, template, spaceID, ID)
 }
+
+// --- v2 ---
+
+const templateV2 = "/api/{spaceId}/git-credentials{/id}/v2{?skip,take,name}"
+
+type createResponseV2 struct {
+	ID string `json:"Id"`
+}
+
+type getByIDResponseV2 struct {
+	GitCredential *Resource `json:"GitCredential"`
+}
+
+type modifyResponseV2 struct{}
+
+// AddV2 creates a new resource with the v2 API. The v2 API supports SSH key Git credentials.
+func AddV2(client newclient.Client, resource *Resource) (*Resource, error) {
+	if resource == nil {
+		return nil, internal.CreateInvalidParameterError(constants.OperationAdd, constants.ParameterGitCredential)
+	}
+
+	response, err := newclient.Add[createResponseV2](client, templateV2, resource.SpaceID, resource)
+	if err != nil {
+		return nil, err
+	}
+
+	return GetByIDV2(client, resource.SpaceID, response.ID)
+}
+
+// GetV2 returns a collection of Git credentials with the v2 API. The v2 API supports SSH key Git credentials.
+func GetV2(client newclient.Client, spaceID string, query Query) (*resources.Resources[*Resource], error) {
+	return newclient.GetByQuery[Resource](client, templateV2, spaceID, query)
+}
+
+// GetByIDV2 returns the Git credential that matches the input ID with the v2 API. The v2 API supports SSH key Git credentials.
+func GetByIDV2(client newclient.Client, spaceID string, ID string) (*Resource, error) {
+	response, err := newclient.GetByID[getByIDResponseV2](client, templateV2, spaceID, ID)
+	if err != nil {
+		return nil, err
+	}
+
+	return response.GitCredential, nil
+}
+
+// UpdateV2 modifies a Git credential with the v2 API. The v2 API supports SSH key Git credentials.
+func UpdateV2(client newclient.Client, gitCredential *Resource) (*Resource, error) {
+	if gitCredential == nil {
+		return nil, internal.CreateInvalidParameterError(constants.OperationUpdate, constants.ParameterGitCredential)
+	}
+
+	_, err := newclient.Update[modifyResponseV2](client, templateV2, gitCredential.SpaceID, gitCredential.GetID(), gitCredential)
+	if err != nil {
+		return nil, err
+	}
+
+	return GetByIDV2(client, gitCredential.SpaceID, gitCredential.GetID())
+}
