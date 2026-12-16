@@ -122,7 +122,7 @@ func TestModifyCommandWithSshKeyMarshalJSON(t *testing.T) {
 			commandAsJSON, err := json.Marshal(command)
 			require.NoError(t, err)
 
-			jsonassert.New(t).Assertf(string(commandAsJSON), tt.expectedJSON)
+			jsonassert.New(t).Assertf(string(commandAsJSON), "%s", tt.expectedJSON)
 		})
 	}
 }
