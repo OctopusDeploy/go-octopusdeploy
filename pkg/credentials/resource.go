@@ -110,12 +110,6 @@ func (r *Resource) UnmarshalJSON(b []byte) error {
 			return err
 		}
 		r.Details = usernamePasswordGitCredential
-	case GitCredentialTypeSshKey:
-		var sshKeyGitCredential *SshKey
-		if err := json.Unmarshal(*gitCredentials, &sshKeyGitCredential); err != nil {
-			return err
-		}
-		r.Details = sshKeyGitCredential
 	case GitCredentialTypeGitHubApp:
 		var gitHubAppGitCredential *GitHubApp
 		if err := json.Unmarshal(*gitCredentials, &gitHubAppGitCredential); err != nil {
