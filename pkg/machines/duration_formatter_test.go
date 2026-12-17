@@ -78,3 +78,29 @@ func TestToTimeSpanFromTimeSpanRoundTrip(t *testing.T) {
 		assert.Equal(t, d, FromTimeSpan(ToTimeSpan(d)), "round trip failed for %s (rendered %q)", d, ToTimeSpan(d))
 	}
 }
+
+func TestToTimeSpanRendersNegativeWithSingleLeadingSign(t *testing.T) {
+	// .NET writes a negative TimeSpan with one leading minus that negates the whole value.
+	for _, c := range []struct {
+		duration time.Duration
+		expected string
+	}{
+		{-time.Second, "-00:00:01"},
+		{-90 * time.Minute, "-01:30:00"},
+		{-500 * time.Millisecond, "-00:00:00.50000"},
+		{-(26*time.Hour + 3*time.Minute + 4*time.Second), "-01.02:03:04"},
+	} {
+		assert.Equal(t, c.expected, ToTimeSpan(c.duration), "ToTimeSpan(%s)", c.duration)
+	}
+}
+
+func TestToTimeSpanFromTimeSpanRoundTripNegative(t *testing.T) {
+	for _, d := range []time.Duration{
+		-time.Second,
+		-90 * time.Minute,
+		-(26*time.Hour + 3*time.Minute + 4*time.Second),
+		-(24*time.Hour + 1500*time.Millisecond),
+	} {
+		assert.Equal(t, d, FromTimeSpan(ToTimeSpan(d)), "round trip failed for %s (rendered %q)", d, ToTimeSpan(d))
+	}
+}

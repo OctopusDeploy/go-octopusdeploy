@@ -7,7 +7,13 @@ import (
 	"time"
 )
 
+// ToTimeSpan formats a duration as a .NET TimeSpan ("[-][d.]hh:mm:ss[.fffff]"). A negative
+// duration is written with a single leading minus that negates the whole value, as .NET does.
 func ToTimeSpan(duration time.Duration) string {
+	if duration < 0 {
+		return "-" + ToTimeSpan(-duration)
+	}
+
 	days := duration / (time.Minute * 1440)
 	duration -= days * (time.Minute * 1440)
 	hours := duration / time.Hour
