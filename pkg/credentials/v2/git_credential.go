@@ -67,34 +67,42 @@ func (g *GitCredential) UnmarshalJSON(b []byte) error {
 		return err
 	}
 
-	if len(fields.Details) == 0 || string(fields.Details) == "null" {
-		g.Details = nil
-		return nil
+	details, err := UnmarshalDetails(fields.Details)
+	if err != nil {
+		return err
+	}
+	g.Details = details
+
+	return nil
+}
+
+// UnmarshalDetails reads the details of a Git credential from the v2 API. It returns nil for empty or null JSON.
+func UnmarshalDetails(b json.RawMessage) (Details, error) {
+	if len(b) == 0 || string(b) == "null" {
+		return nil, nil
 	}
 
 	var detailsType struct {
 		Type Type `json:"Type"`
 	}
-	if err := json.Unmarshal(fields.Details, &detailsType); err != nil {
-		return err
+	if err := json.Unmarshal(b, &detailsType); err != nil {
+		return nil, err
 	}
 
 	switch detailsType.Type {
 	case TypeUsernamePassword:
 		var details UsernamePasswordDetails
-		if err := json.Unmarshal(fields.Details, &details); err != nil {
-			return err
+		if err := json.Unmarshal(b, &details); err != nil {
+			return nil, err
 		}
-		g.Details = &details
+		return &details, nil
 	case TypeSshKey:
 		var details SshKeyDetails
-		if err := json.Unmarshal(fields.Details, &details); err != nil {
-			return err
+		if err := json.Unmarshal(b, &details); err != nil {
+			return nil, err
 		}
-		g.Details = &details
+		return &details, nil
 	default:
-		g.Details = &UnsupportedDetails{CredentialType: detailsType.Type}
+		return &UnsupportedDetails{CredentialType: detailsType.Type}, nil
 	}
-
-	return nil
 }
