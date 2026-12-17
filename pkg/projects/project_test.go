@@ -31,6 +31,7 @@ func TestProjectExtensionSettingsAsJSON(t *testing.T) {
 				"Values": {
 					"JsmChangeControlled": true,
 					"JsmConnectionId": "%s",
+					"JsmRunbookIds": [],
 					"ServiceDeskProjectName": "%s"
 				}
 			},
@@ -38,6 +39,8 @@ func TestProjectExtensionSettingsAsJSON(t *testing.T) {
 				"ExtensionId": "servicenow-integration",
 				"Values": {
 					"AutomaticStateTransition": true,
+					"AutomaticStateTransitionTarget": "None",
+					"ServiceNowRunbookIds": [],
 					"ServiceNowChangeControlled": true,
 					"ServiceNowConnectionId": "%s",
 					"StandardChangeTemplateName": "%s"
