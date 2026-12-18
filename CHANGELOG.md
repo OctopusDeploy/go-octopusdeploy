@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.125.0](https://github.com/OctopusDeploy/go-octopusdeploy/compare/v2.124.2...v2.125.0) (2026-12-18)
+
+
+### Features
+
+* Add support for git credentials v2 ([8467cc9](https://github.com/OctopusDeploy/go-octopusdeploy/commit/8467cc9f9b13d01f210ce59d6854a70fb689f098))
+
 ## [2.124.2](https://github.com/OctopusDeploy/go-octopusdeploy/compare/v2.124.1...v2.124.2) (2026-12-08)
 
 
